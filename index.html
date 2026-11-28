@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ===== بداية مشغل أبو أحمد (GitHub) v2 ===== -->
+<!-- ===== بداية مشغل أبو أحمد (GitHub) v2.1 ===== -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -85,19 +85,9 @@ const BASE = location.origin + location.pathname;
 const Q = new URLSearchParams(location.search);
 const CAL = Q.get("cal") === "1";
 const app = $("app");
-
-const v = Q.get("v");
-if (v) {
-  let data = null;
-  try { data = dec(v); } catch (e) {}
-  if (data && data.s && data.s.length) startPlayer(data);
-  else app.innerHTML = '<div class="maker">❌ الرابط غير صحيح</div>';
-} else {
-  showMaker();
-}
+let hls = null, cur = 0, att = 0, D = null;
 
 /* ---------- المشغل ---------- */
-let hls = null, cur = 0, att = 0, D = null;
 function startPlayer(data) {
   D = data;
   D.s = D.s.map(norm);
@@ -114,7 +104,7 @@ function startPlayer(data) {
     <div class="soc">${SOCIALS.map(s=>`<a href="${s[1]}" target="_blank" class="${s[2]?"gold":""}">${s[0]}</a>`).join("")}</div>`;
   play(0);
 }
-function status(t){ $("status").textContent = t || ""; }
+function status(t){ const s = $("status"); if (s) s.textContent = t || ""; }
 function destroyHls(){ if (hls) { hls.destroy(); hls = null; } }
 function resetBox(){ const b = $("box"); b.className = ""; b.style.height = ""; return b; }
 
@@ -324,7 +314,18 @@ function shorten() {
   sc.onerror = () => alert("تعذر الاتصال بموقع الاختصار");
   document.body.appendChild(sc);
 }
+
+/* ---------- التشغيل (آخر شيء بعد تجهيز كل شيء) ---------- */
+const v = Q.get("v");
+if (v) {
+  let data = null;
+  try { data = dec(v); } catch (e) {}
+  if (data && data.s && data.s.length) startPlayer(data);
+  else app.innerHTML = '<div class="maker">❌ الرابط غير صحيح</div>';
+} else {
+  showMaker();
+}
 </script>
 </body>
-<!-- ===== نهاية مشغل أبو أحمد (GitHub) v2 ===== -->
+<!-- ===== نهاية مشغل أبو أحمد (GitHub) v2.1 ===== -->
 </html>
