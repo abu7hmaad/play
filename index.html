@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<!-- ===== بداية مشغل أبو أحمد (GitHub) ===== -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>بث مباشر - أبو أحمد العسيري</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#e5e7eb;font-family:system-ui,Tahoma,sans-serif}
+.wrap{max-width:900px;margin:0 auto}
+header{text-align:center;padding:10px 8px;background:linear-gradient(90deg,#1e3a8a,#0b1220,#1e3a8a);color:#facc15;font-weight:bold;font-size:17px}
+#title{text-align:center;padding:8px;font-size:16px;color:#fff}
+#box{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+#box video,#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px}
+.bar button,.bar select{padding:9px 14px;border-radius:10px;border:0;background:#1f2a44;color:#fff;font-size:14px;cursor:pointer}
+.bar button.on{background:#16a34a}
+#status{text-align:center;font-size:12px;color:#94a3b8;min-height:16px}
+.ticker{overflow:hidden;white-space:nowrap;background:#111a2e;border-top:2px solid #facc15;border-bottom:2px solid #facc15;padding:8px 0}
+.ticker span{display:inline-block;padding-right:100%;animation:tk 28s linear infinite;color:#facc15;font-size:14px}
+@keyframes tk{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.soc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
+.soc a{display:block;text-align:center;padding:10px 4px;border-radius:10px;background:#1f2a44;color:#fff;text-decoration:none;font-size:13px}
+.soc a.gold{background:#facc15;color:#000;font-weight:bold}
+.maker{padding:14px}
+.maker input,.maker textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:15px;margin-bottom:8px}
+.maker textarea{direction:ltr;min-height:110px}
+.maker .go{width:100%;padding:13px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-size:17px}
+.out{background:#111a2e;border:1px solid #1f2a44;border-radius:12px;padding:10px;margin-top:12px;display:none}
+.out .lk{direction:ltr;word-break:break-all;font-size:13px;background:#0f172a;padding:8px;border-radius:8px;margin-bottom:8px}
+.out .btns{display:flex;flex-wrap:wrap;gap:6px}
+.out .btns a,.out .btns button{flex:1;min-width:45%;padding:10px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;text-align:center;text-decoration:none}
+footer{text-align:center;font-size:12px;color:#64748b;padding:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>📺 أبو أحمد العسيري - بث مباشر</header>
+<div id="app"></div>
+<footer>© أبو أحمد العسيري</footer>
+</div>
+<script>
+const FALLBACK = "https://abu-clean.abu7hmaad.workers.dev/watch?src=";
+const TICKER = [
+  "📢 تابع قناتنا على تيليجرام t.me/alialasiri0 لكل المباريات",
+  "💻 برمجة مواقع وتطبيقات وبوتات تيليجرام — تواصل معنا عبر @Abu7hmadlivebot",
+  "🎬 بوت الأفلام @AbuAhmadMovies_bot",
+  "📺 بوت المسلسلات التركية @TurkSeries99_bot"
+];
+const SOCIALS = [
+  ["📢 تيليجرام","https://t.me/alialasiri0",1],
+  ["👻 سناب","https://www.snapchat.com/add/vip-live1"],
+  ["▶️ يوتيوب","https://youtube.com/@vip_live_al"],
+  ["𝕏 تويتر","https://x.com/abu7hmaad_"],
+  ["🎵 تيك توك","https://www.tiktok.com/@ethiopi.1"],
+  ["🟢 واتساب","https://whatsapp.com/channel/0029VbDMx21ADTON9sEijL01"],
+  ["💬 تواصل","https://t.me/Abu7hmadlivebot",1],
+  ["🎬 أفلام","https://t.me/AbuAhmadMovies_bot"],
+  ["📺 مسلسلات","https://t.me/TurkSeries99_bot"]
+];
+
+const enc = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"").split("").reverse().join("");
+const dec = (s) => { s = s.split("").reverse().join("").replace(/-/g,"+").replace(/_/g,"/"); while (s.length % 4) s += "="; return JSON.parse(decodeURIComponent(escape(atob(s)))); };
+const esc = (s) => String(s||"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const app = document.getElementById("app");
+const v = new URLSearchParams(location.search).get("v");
+
+if (v) {
+  let data = null;
+  try { data = dec(v); } catch (e) {}
+  if (data && data.s && data.s.length) startPlayer(data);
+  else app.innerHTML = '<div class="maker">❌ الرابط غير صحيح</div>';
+} else {
+  showMaker();
+}
+
+/* ---------- المشغل ---------- */
+let hls = null, cur = 0, usedFallback = false, retries = 0;
+function startPlayer(data) {
+  document.title = (data.t ? data.t + " | " : "") + "بث مباشر - أبو أحمد العسيري";
+  let btns = "";
+  if (data.s.length > 1) data.s.forEach((_, i) => btns += `<button id="b${i}" onclick="play(${i})">بث ${i+1}</button>`);
+  app.innerHTML = `
+    ${data.t ? `<div id="title">${esc(data.t)}</div>` : ""}
+    <div id="box"></div>
+    <div class="bar">${btns}<select id="qsel" style="display:none" onchange="setQ(this.value)"></select></div>
+    <div id="status"></div>
+    <div class="ticker"><span>${TICKER.map(esc).join(" ✦ ")}</span></div>
+    <div class="soc">${SOCIALS.map(s=>`<a href="${s[1]}" target="_blank" class="${s[2]?"gold":""}">${s[0]}</a>`).join("")}</div>`;
+  window._data = data;
+  play(0);
+}
+function status(t){ document.getElementById("status").textContent = t || ""; }
+function play(i) {
+  const data = window._data;
+  cur = i; usedFallback = false; retries = 0;
+  data.s.forEach((_, k) => { const b = document.getElementById("b"+k); if (b) b.className = k === i ? "on" : ""; });
+  const url = data.s[i];
+  const box = document.getElementById("box");
+  if (hls) { hls.destroy(); hls = null; }
+  document.getElementById("qsel").style.display = "none";
+  box.innerHTML = '<video id="vid" controls playsinline autoplay></video>';
+  const vid = document.getElementById("vid");
+  status("⏳ جاري التشغيل...");
+  vid.addEventListener("playing", () => status(""));
+  if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({ lowLatencyMode: true });
+    hls.loadSource(url);
+    hls.attachMedia(vid);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { vid.play().catch(()=>{}); buildQ(); });
+    hls.on(Hls.Events.ERROR, (e, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
+      if (vid.currentTime > 0 && retries < 3) { retries++; status("🔄 إعادة الاتصال..."); hls.startLoad(); return; }
+      fallback(url);
+    });
+  } else if (vid.canPlayType("application/vnd.apple.mpegurl")) {
+    vid.src = url;
+    vid.addEventListener("error", () => fallback(url));
+    vid.play().catch(()=>{});
+  } else {
+    fallback(url);
+  }
+}
+function fallback(url) {
+  if (usedFallback) return;
+  usedFallback = true;
+  if (hls) { hls.destroy(); hls = null; }
+  document.getElementById("qsel").style.display = "none";
+  document.getElementById("box").innerHTML = `<iframe src="${FALLBACK + encodeURIComponent(url)}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+  status("🛡️ تشغيل عبر السيرفر الاحتياطي");
+}
+function buildQ() {
+  if (!hls || hls.levels.length < 2) return;
+  const sel = document.getElementById("qsel");
+  sel.innerHTML = '<option value="-1">⚙️ الجودة: تلقائي</option>' +
+    hls.levels.map((l, i) => `<option value="${i}">${l.height ? l.height + "p" : "جودة " + (i+1)}</option>`).join("");
+  sel.style.display = "";
+}
+function setQ(v){ if (hls) hls.currentLevel = parseInt(v); }
+
+/* ---------- مولد الروابط ---------- */
+function showMaker() {
+  app.innerHTML = `
+  <div class="maker">
+    <input id="mt" placeholder="اسم المباراة (اختياري)">
+    <textarea id="ml" placeholder="الصق رابط m3u8 (كل رابط في سطر — أكثر من رابط = أزرار بث 1 / بث 2)"></textarea>
+    <button class="go" onclick="make()">🔗 توليد رابط التشغيل</button>
+    <div class="out" id="out">
+      <div class="lk" id="lk"></div>
+      <div class="btns">
+        <button onclick="cpy(this,document.getElementById('lk').textContent)">📋 نسخ</button>
+        <a id="op" target="_blank">▶️ تجربة</a>
+        <button onclick="shorten()">✂️ اختصار</button>
+        <a id="tg" target="_blank">✈️ إرسال تيليجرام</a>
+      </div>
+    </div>
+  </div>`;
+}
+function make() {
+  const t = document.getElementById("mt").value.trim();
+  const s = document.getElementById("ml").value.split(/\s+/).map(x => x.trim()).filter(x => /^https?:\/\//.test(x));
+  if (!s.length) { alert("الصق رابط m3u8 صحيح"); return; }
+  setOut(location.origin + location.pathname + "?v=" + enc({ t, s }));
+}
+function setOut(link) {
+  document.getElementById("lk").textContent = link;
+  document.getElementById("op").href = link;
+  document.getElementById("tg").href = "https://t.me/share/url?url=" + encodeURIComponent(link);
+  document.getElementById("out").style.display = "block";
+}
+function cpy(b, t) {
+  navigator.clipboard.writeText(t).then(() => { const o = b.textContent; b.textContent = "✅ تم"; setTimeout(() => b.textContent = o, 1500); });
+}
+function shorten() {
+  const long = document.getElementById("lk").textContent;
+  const cb = "isgd" + Date.now();
+  window[cb] = (r) => {
+    if (r && r.shorturl) setOut(r.shorturl);
+    else alert("تعذر الاختصار: " + ((r && r.errormessage) || ""));
+    delete window[cb];
+  };
+  const sc = document.createElement("script");
+  sc.src = "https://is.gd/create.php?format=json&callback=" + cb + "&url=" + encodeURIComponent(long);
+  sc.onerror = () => alert("تعذر الاتصال بموقع الاختصار");
+  document.body.appendChild(sc);
+}
+</script>
+</body>
+<!-- ===== نهاية مشغل أبو أحمد (GitHub) ===== -->
+</html>
