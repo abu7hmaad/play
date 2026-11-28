@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ===== بداية مشغل أبو أحمد (GitHub) ===== -->
+<!-- ===== بداية مشغل أبو أحمد (GitHub) v2 ===== -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -13,25 +13,34 @@ body{margin:0;background:#0b1220;color:#e5e7eb;font-family:system-ui,Tahoma,sans
 header{text-align:center;padding:10px 8px;background:linear-gradient(90deg,#1e3a8a,#0b1220,#1e3a8a);color:#facc15;font-weight:bold;font-size:17px}
 #title{text-align:center;padding:8px;font-size:16px;color:#fff}
 #box{position:relative;width:100%;aspect-ratio:16/9;background:#000}
-#box video,#box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+#box video{position:absolute;inset:0;width:100%;height:100%;background:#000}
+#box iframe{position:absolute;left:0;width:100%;height:100%;border:0;background:#000}
+#box.fr{aspect-ratio:auto;overflow:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px}
 .bar button,.bar select{padding:9px 14px;border-radius:10px;border:0;background:#1f2a44;color:#fff;font-size:14px;cursor:pointer}
 .bar button.on{background:#16a34a}
-#status{text-align:center;font-size:12px;color:#94a3b8;min-height:16px}
-.ticker{overflow:hidden;white-space:nowrap;background:#111a2e;border-top:2px solid #facc15;border-bottom:2px solid #facc15;padding:8px 0}
-.ticker span{display:inline-block;padding-right:100%;animation:tk 28s linear infinite;color:#facc15;font-size:14px}
-@keyframes tk{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#status{text-align:center;font-size:12px;color:#94a3b8;min-height:16px;padding:0 8px}
+.ticker{position:relative;height:38px;overflow:hidden;direction:ltr;background:#111a2e;border-top:2px solid #facc15;border-bottom:2px solid #facc15}
+.ticker span{position:absolute;top:8px;left:0;white-space:nowrap;color:#facc15;font-size:14px;animation:tk 35s linear infinite}
+@keyframes tk{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}
 .soc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px}
 .soc a{display:block;text-align:center;padding:10px 4px;border-radius:10px;background:#1f2a44;color:#fff;text-decoration:none;font-size:13px}
 .soc a.gold{background:#facc15;color:#000;font-weight:bold}
 .maker{padding:14px}
 .maker input,.maker textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:15px;margin-bottom:8px}
-.maker textarea{direction:ltr;min-height:110px}
+.maker textarea{direction:ltr;min-height:120px}
 .maker .go{width:100%;padding:13px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-size:17px}
+.maker .go:disabled{opacity:.6}
+#prog{font-size:13px;color:#94a3b8;margin-top:8px;white-space:pre-line;line-height:1.7}
 .out{background:#111a2e;border:1px solid #1f2a44;border-radius:12px;padding:10px;margin-top:12px;display:none}
 .out .lk{direction:ltr;word-break:break-all;font-size:13px;background:#0f172a;padding:8px;border-radius:8px;margin-bottom:8px}
 .out .btns{display:flex;flex-wrap:wrap;gap:6px}
 .out .btns a,.out .btns button{flex:1;min-width:45%;padding:10px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14px;text-align:center;text-decoration:none}
+.cal{padding:10px;background:#111a2e;margin:8px;border-radius:12px;border:1px dashed #facc15;font-size:14px}
+.cal label{display:block;margin:8px 0}
+.cal input[type=range]{width:100%}
+.cal button{width:100%;padding:11px;border:0;border-radius:10px;background:#16a34a;color:#fff;font-size:15px;margin-top:6px}
+#calout{direction:ltr;font-size:13px;color:#facc15;margin-top:8px;word-break:break-all}
 footer{text-align:center;font-size:12px;color:#64748b;padding:12px}
 </style>
 </head>
@@ -42,7 +51,11 @@ footer{text-align:center;font-size:12px;color:#64748b;padding:12px}
 <footer>© أبو أحمد العسيري</footer>
 </div>
 <script>
+/* ---------- الإعدادات ---------- */
 const FALLBACK = "https://abu-clean.abu7hmaad.workers.dev/watch?src=";
+const HUNTER = "https://m3u8-hunter.abu7hmaad.workers.dev/";
+const CROPS = { hq7: { t: 250, h: 260 } };
+const FRAME_SITES = [{ re: /hq-7\.|eoxeeea|alsohls/i, crop: "hq7" }];
 const TICKER = [
   "📢 تابع قناتنا على تيليجرام t.me/alialasiri0 لكل المباريات",
   "💻 برمجة مواقع وتطبيقات وبوتات تيليجرام — تواصل معنا عبر @Abu7hmadlivebot",
@@ -61,12 +74,19 @@ const SOCIALS = [
   ["📺 مسلسلات","https://t.me/TurkSeries99_bot"]
 ];
 
+/* ---------- أدوات ---------- */
+const $ = (id) => document.getElementById(id);
 const enc = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"").split("").reverse().join("");
 const dec = (s) => { s = s.split("").reverse().join("").replace(/-/g,"+").replace(/_/g,"/"); while (s.length % 4) s += "="; return JSON.parse(decodeURIComponent(escape(atob(s)))); };
 const esc = (s) => String(s||"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const app = document.getElementById("app");
-const v = new URLSearchParams(location.search).get("v");
+const norm = (it) => typeof it === "string" ? { m: it } : it;
+const pack = (it) => { const o = {}; ["m","p","c","ns"].forEach(k => { if (it[k]) o[k] = it[k]; }); return o; };
+const BASE = location.origin + location.pathname;
+const Q = new URLSearchParams(location.search);
+const CAL = Q.get("cal") === "1";
+const app = $("app");
 
+const v = Q.get("v");
 if (v) {
   let data = null;
   try { data = dec(v); } catch (e) {}
@@ -77,108 +97,225 @@ if (v) {
 }
 
 /* ---------- المشغل ---------- */
-let hls = null, cur = 0, usedFallback = false, retries = 0;
+let hls = null, cur = 0, att = 0, D = null;
 function startPlayer(data) {
-  document.title = (data.t ? data.t + " | " : "") + "بث مباشر - أبو أحمد العسيري";
+  D = data;
+  D.s = D.s.map(norm);
+  document.title = (D.t ? D.t + " | " : "") + "بث مباشر - أبو أحمد العسيري";
   let btns = "";
-  if (data.s.length > 1) data.s.forEach((_, i) => btns += `<button id="b${i}" onclick="play(${i})">بث ${i+1}</button>`);
+  if (D.s.length > 1) D.s.forEach((_, i) => btns += `<button id="b${i}" onclick="play(${i})">بث ${i+1}</button>`);
   app.innerHTML = `
-    ${data.t ? `<div id="title">${esc(data.t)}</div>` : ""}
+    ${D.t ? `<div id="title">${esc(D.t)}</div>` : ""}
     <div id="box"></div>
     <div class="bar">${btns}<select id="qsel" style="display:none" onchange="setQ(this.value)"></select></div>
     <div id="status"></div>
-    <div class="ticker"><span>${TICKER.map(esc).join(" ✦ ")}</span></div>
+    ${CAL ? calPanel() : ""}
+    <div class="ticker"><span dir="rtl">${TICKER.map(esc).join(" ✦ ")}</span></div>
     <div class="soc">${SOCIALS.map(s=>`<a href="${s[1]}" target="_blank" class="${s[2]?"gold":""}">${s[0]}</a>`).join("")}</div>`;
-  window._data = data;
   play(0);
 }
-function status(t){ document.getElementById("status").textContent = t || ""; }
+function status(t){ $("status").textContent = t || ""; }
+function destroyHls(){ if (hls) { hls.destroy(); hls = null; } }
+function resetBox(){ const b = $("box"); b.className = ""; b.style.height = ""; return b; }
+
 function play(i) {
-  const data = window._data;
-  cur = i; usedFallback = false; retries = 0;
-  data.s.forEach((_, k) => { const b = document.getElementById("b"+k); if (b) b.className = k === i ? "on" : ""; });
-  const url = data.s[i];
-  const box = document.getElementById("box");
-  if (hls) { hls.destroy(); hls = null; }
-  document.getElementById("qsel").style.display = "none";
+  cur = i; att++;
+  D.s.forEach((_, k) => { const b = $("b"+k); if (b) b.className = k === i ? "on" : ""; });
+  destroyHls();
+  $("qsel").style.display = "none";
+  const it = D.s[i];
+  if (CAL && it.p) { showFrame(it); calLoad(); return; }
+  if (it.m) playM3u8(it); else showFrame(it);
+}
+
+function playM3u8(it) {
+  const my = att;
+  let started = false;
+  const box = resetBox();
   box.innerHTML = '<video id="vid" controls playsinline autoplay></video>';
-  const vid = document.getElementById("vid");
+  const vid = $("vid");
   status("⏳ جاري التشغيل...");
-  vid.addEventListener("playing", () => status(""));
+  vid.addEventListener("playing", () => { started = true; status(""); });
+  const fail = () => { if (my !== att) return; onFail(it); };
+  setTimeout(() => { if (my === att && !started) fail(); }, 15000);
+  let retries = 0;
   if (window.Hls && Hls.isSupported()) {
     hls = new Hls({ lowLatencyMode: true });
-    hls.loadSource(url);
+    hls.loadSource(it.m);
     hls.attachMedia(vid);
     hls.on(Hls.Events.MANIFEST_PARSED, () => { vid.play().catch(()=>{}); buildQ(); });
     hls.on(Hls.Events.ERROR, (e, d) => {
       if (!d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
-      if (vid.currentTime > 0 && retries < 3) { retries++; status("🔄 إعادة الاتصال..."); hls.startLoad(); return; }
-      fallback(url);
+      if (started && retries < 3) { retries++; status("🔄 إعادة الاتصال..."); hls.startLoad(); return; }
+      fail();
     });
   } else if (vid.canPlayType("application/vnd.apple.mpegurl")) {
-    vid.src = url;
-    vid.addEventListener("error", () => fallback(url));
+    vid.src = it.m;
+    vid.addEventListener("error", fail);
     vid.play().catch(()=>{});
   } else {
-    fallback(url);
+    fail();
   }
 }
-function fallback(url) {
-  if (usedFallback) return;
-  usedFallback = true;
-  if (hls) { hls.destroy(); hls = null; }
-  document.getElementById("qsel").style.display = "none";
-  document.getElementById("box").innerHTML = `<iframe src="${FALLBACK + encodeURIComponent(url)}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+
+function onFail(it) {
+  att++;
+  destroyHls();
+  $("qsel").style.display = "none";
+  if (it.p) { showFrame(it); return; }
+  const box = resetBox();
+  box.innerHTML = `<iframe src="${FALLBACK + encodeURIComponent(it.m)}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
   status("🛡️ تشغيل عبر السيرفر الاحتياطي");
 }
+
+function cropOf(it) {
+  if (it.c && typeof it.c === "object") return it.c;
+  if (it.c && CROPS[it.c]) return CROPS[it.c];
+  return null;
+}
+function showFrame(it, forced) {
+  const box = $("box");
+  const c = forced || cropOf(it);
+  const sb = it.ns ? "" : ' sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"';
+  box.className = "fr";
+  if (c) {
+    box.style.height = c.h + "px";
+    box.innerHTML = `<iframe id="fr" src="${esc(it.p)}" scrolling="no" style="top:-${c.t}px;height:${c.t + c.h + 60}px"${sb} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  } else {
+    box.style.height = "75vh";
+    box.innerHTML = `<iframe id="fr" src="${esc(it.p)}" style="top:0;height:100%"${sb} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  }
+  status("▶️ إذا ما بدأ البث اضغط زر التشغيل داخل المشغل");
+}
+
 function buildQ() {
   if (!hls || hls.levels.length < 2) return;
-  const sel = document.getElementById("qsel");
+  const sel = $("qsel");
   sel.innerHTML = '<option value="-1">⚙️ الجودة: تلقائي</option>' +
     hls.levels.map((l, i) => `<option value="${i}">${l.height ? l.height + "p" : "جودة " + (i+1)}</option>`).join("");
   sel.style.display = "";
 }
 function setQ(v){ if (hls) hls.currentLevel = parseInt(v); }
 
+/* ---------- ضبط القص (لك أنت فقط: &cal=1) ---------- */
+function calPanel() {
+  return `<div class="cal">🎯 <b>ضبط القص</b> — حرّك المؤشرات إلى أن يظهر المشغل فقط
+  <label>النزول من الأعلى: <b id="tv"></b><input type="range" id="ct" min="0" max="3000" step="5" oninput="calApply()"></label>
+  <label>ارتفاع المشغل: <b id="hv"></b><input type="range" id="ch" min="150" max="800" step="5" oninput="calApply()"></label>
+  <label><input type="checkbox" id="cns" onchange="calApply(true)"> إلغاء حماية النوافذ (فقط إذا المشغل ما اشتغل)</label>
+  <button onclick="calSave()">📋 نسخ الرابط بهذا القص</button>
+  <div id="calout"></div></div>`;
+}
+function calLoad() {
+  const it = D.s[cur];
+  const c = cropOf(it) || { t: 0, h: 400 };
+  $("ct").value = c.t; $("ch").value = c.h; $("cns").checked = !!it.ns;
+  calApply(true);
+}
+function calApply(rebuild) {
+  const it = D.s[cur];
+  if (!it.p) return;
+  const t = +$("ct").value, h = +$("ch").value;
+  $("tv").textContent = t; $("hv").textContent = h;
+  it.ns = $("cns").checked ? 1 : 0;
+  if (rebuild || !$("fr")) { showFrame(it, { t, h }); return; }
+  $("box").style.height = h + "px";
+  $("fr").style.top = -t + "px";
+  $("fr").style.height = (t + h + 60) + "px";
+}
+function calSave() {
+  const it = D.s[cur];
+  it.c = { t: +$("ct").value, h: +$("ch").value };
+  const link = BASE + "?v=" + enc({ t: D.t || "", s: D.s.map(pack) });
+  navigator.clipboard.writeText(link).catch(()=>{});
+  $("calout").innerHTML = `✅ تم نسخ الرابط<br>t=${it.c.t} h=${it.c.h}${it.ns ? " ns=1" : ""}<br>أرسل لي هذي الأرقام عشان أثبتها لكل صفحات الموقع`;
+}
+
 /* ---------- مولد الروابط ---------- */
 function showMaker() {
   app.innerHTML = `
   <div class="maker">
     <input id="mt" placeholder="اسم المباراة (اختياري)">
-    <textarea id="ml" placeholder="الصق رابط m3u8 (كل رابط في سطر — أكثر من رابط = أزرار بث 1 / بث 2)"></textarea>
-    <button class="go" onclick="make()">🔗 توليد رابط التشغيل</button>
+    <textarea id="ml" placeholder="الصق روابط m3u8 أو روابط صفحات المباريات — كل رابط في سطر (كل سطر = زر بث)"></textarea>
+    <button class="go" id="gob" onclick="make()">🔗 توليد رابط التشغيل</button>
+    <div id="prog"></div>
     <div class="out" id="out">
       <div class="lk" id="lk"></div>
       <div class="btns">
-        <button onclick="cpy(this,document.getElementById('lk').textContent)">📋 نسخ</button>
+        <button onclick="cpy(this,$('lk').textContent)">📋 نسخ</button>
         <a id="op" target="_blank">▶️ تجربة</a>
         <button onclick="shorten()">✂️ اختصار</button>
         <a id="tg" target="_blank">✈️ إرسال تيليجرام</a>
+        <a id="calb" target="_blank" style="display:none">🎯 ضبط القص</a>
       </div>
     </div>
   </div>`;
 }
-function make() {
-  const t = document.getElementById("mt").value.trim();
-  const s = document.getElementById("ml").value.split(/\s+/).map(x => x.trim()).filter(x => /^https?:\/\//.test(x));
-  if (!s.length) { alert("الصق رابط m3u8 صحيح"); return; }
-  setOut(location.origin + location.pathname + "?v=" + enc({ t, s }));
+function log(t){ $("prog").textContent += t + "\n"; }
+async function huntApi(u, mode, ms) {
+  const c = new AbortController();
+  const tm = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(HUNTER + "?json=1&wait=20&mode=" + mode + "&url=" + encodeURIComponent(u), { signal: c.signal });
+    return await r.json();
+  } catch (e) { return null; } finally { clearTimeout(tm); }
 }
-function setOut(link) {
-  document.getElementById("lk").textContent = link;
-  document.getElementById("op").href = link;
-  document.getElementById("tg").href = "https://t.me/share/url?url=" + encodeURIComponent(link);
-  document.getElementById("out").style.display = "block";
+function detectSite(r, u) {
+  const txt = u + " " + (r ? JSON.stringify([r.url, r.links || [], r.frames || []]) : "");
+  for (const s of FRAME_SITES) if (s.re.test(txt)) return s.crop;
+  return null;
+}
+async function make() {
+  const t = $("mt").value.trim();
+  const lines = $("ml").value.split(/\s+/).map(x => x.trim()).filter(x => /^https?:\/\//.test(x));
+  if (!lines.length) { alert("الصق رابط صحيح"); return; }
+  const btn = $("gob");
+  btn.disabled = true; btn.textContent = "⏳ جاري التجهيز...";
+  $("prog").textContent = ""; $("out").style.display = "none";
+  const items = [];
+  for (let i = 0; i < lines.length; i++) {
+    const u = lines[i], n = i + 1;
+    if (/\.m3u8(\?|$)/i.test(u)) { items.push({ m: u }); log(`✅ سطر ${n}: رابط m3u8 جاهز`); continue; }
+    let site = detectSite(null, u);
+    if (site) { items.push({ p: u, c: site }); log(`🖼️ سطر ${n}: موقع محمي — يُعرض مشغّله كإطار`); continue; }
+    log(`⚡ سطر ${n}: بحث سريع...`);
+    let r = await huntApi(u, "quick", 20000);
+    site = detectSite(r, u);
+    if (site) { items.push({ p: u, c: site }); log(`🖼️ سطر ${n}: موقع محمي — يُعرض مشغّله كإطار`); continue; }
+    if (!r || !r.best || !r.best.length) {
+      log(`🎯 سطر ${n}: بحث عميق (قد يأخذ 30 ثانية)...`);
+      r = await huntApi(u, "deep", 70000);
+      site = detectSite(r, u);
+      if (site) { items.push({ p: u, c: site }); log(`🖼️ سطر ${n}: موقع محمي — يُعرض مشغّله كإطار`); continue; }
+    }
+    if (r && r.best && r.best.length) {
+      r.best.slice(0, 3).forEach(b => items.push({ m: b.url, p: u }));
+      log(`✅ سطر ${n}: تم استخراج ${Math.min(r.best.length, 3)} بث`);
+    } else {
+      items.push({ p: u });
+      log(`⚠️ سطر ${n}: ما لقيت روابط — تُعرض الصفحة كإطار`);
+    }
+  }
+  setOut(BASE + "?v=" + enc({ t, s: items }), items.some(x => x.p));
+  btn.disabled = false; btn.textContent = "🔗 توليد رابط التشغيل";
+}
+function setOut(link, hasFrame) {
+  $("lk").textContent = link;
+  $("op").href = link;
+  $("tg").href = "https://t.me/share/url?url=" + encodeURIComponent(link);
+  const cb = $("calb");
+  if (cb) { cb.href = link + "&cal=1"; cb.style.display = hasFrame ? "" : "none"; }
+  $("out").style.display = "block";
 }
 function cpy(b, t) {
   navigator.clipboard.writeText(t).then(() => { const o = b.textContent; b.textContent = "✅ تم"; setTimeout(() => b.textContent = o, 1500); });
 }
 function shorten() {
-  const long = document.getElementById("lk").textContent;
+  const long = $("lk").textContent;
   const cb = "isgd" + Date.now();
   window[cb] = (r) => {
-    if (r && r.shorturl) setOut(r.shorturl);
+    if (r && r.shorturl) { $("lk").textContent = r.shorturl; $("op").href = r.shorturl; $("tg").href = "https://t.me/share/url?url=" + encodeURIComponent(r.shorturl); }
     else alert("تعذر الاختصار: " + ((r && r.errormessage) || ""));
     delete window[cb];
   };
@@ -189,5 +326,5 @@ function shorten() {
 }
 </script>
 </body>
-<!-- ===== نهاية مشغل أبو أحمد (GitHub) ===== -->
+<!-- ===== نهاية مشغل أبو أحمد (GitHub) v2 ===== -->
 </html>
