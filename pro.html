@@ -12,7 +12,7 @@
   .wrap{max-width:900px;margin:0 auto;padding:10px}
   header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px;flex-wrap:wrap}
   .logo{font-size:19px;font-weight:800;color:var(--acc)}
-  .logo .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc2);margin-left:6px;animation:blink 1.2s infinite}
+  .logo .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc2);margin-right:6px;animation:blink 1.2s infinite}
   @keyframes blink{50%{opacity:.3}}
   .socials{display:flex;gap:6px;flex-wrap:wrap}
   .socials a{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:9px}
@@ -48,8 +48,8 @@
 
   <div class="bar">
     <input id="inp" placeholder="الصق رابط البث أو صفحة المباراة...">
-    <button onclick="play(document.getElementById('inp').value)">تشغيل</button>
-    <button class="alt" onclick="extract(document.getElementById('inp').value)">استخراج</button>
+    <button id="btnPlay">تشغيل</button>
+    <button id="btnExtract" class="alt">استخراج</button>
   </div>
 
   <div class="screen">
@@ -59,10 +59,10 @@
   </div>
 
   <div class="tools">
-    <button onclick="toggleFs()">⛶ ملء الشاشة</button>
-    <button onclick="pip()">◳ نافذة عائمة</button>
-    <button onclick="viaProxy()">🛡️ تشغيل عبر البروكسي</button>
-    <button onclick="retry()">↻ إعادة المحاولة</button>
+    <button id="btnFs">⛶ ملء الشاشة</button>
+    <button id="btnPip">◳ نافذة عائمة</button>
+    <button id="btnProxy">🛡️ تشغيل عبر البروكسي</button>
+    <button id="btnRetry">↻ إعادة المحاولة</button>
   </div>
 
   <div id="servers" class="servers"></div>
@@ -74,12 +74,12 @@
 
 <script>
 /* ===== إعدادات — عدّلها إذا تغيّرت روابط وركراتك ===== */
-const PROXY   = "https://p1.abu7hmaad.workers.dev/?url=";          // بروكسي m3u8 (Referer/CORS)
-const EXTRACT = "https://m3u8-hunter.abu7hmaad.workers.dev/?url="; // مستخرج الروابط (المتصفح الخفي)
+var PROXY   = "https://p1.abu7hmaad.workers.dev/?url=";
+var EXTRACT = "https://m3u8-hunter.abu7hmaad.workers.dev/?url=";
 /* ==================================================== */
 
-const vid=document.getElementById('vid'), frm=document.getElementById('frm'), msgEl=document.getElementById('msg');
-let hls=null, current="", triedProxy=false, servers=[];
+var vid=document.getElementById('vid'), frm=document.getElementById('frm'), msgEl=document.getElementById('msg');
+var hls=null, current="", triedProxy=false;
 
 function show(t,load){ msgEl.style.display='flex'; msgEl.innerHTML = load?'<div class="spin"></div>':t; }
 function hide(){ msgEl.style.display='none'; }
@@ -87,9 +87,9 @@ function useVideo(){ vid.style.display='block'; frm.style.display='none'; frm.sr
 function useFrame(){ frm.style.display='block'; vid.style.display='none'; try{vid.pause()}catch(e){} if(hls){hls.destroy();hls=null;} }
 
 function detect(u){
-  const s=u.split('?')[0].toLowerCase();
-  if(s.includes('.m3u8')) return 'hls';
-  if(s.includes('.mpd'))  return 'dash';
+  var s=u.split('?')[0].toLowerCase();
+  if(s.indexOf('.m3u8')>-1) return 'hls';
+  if(s.indexOf('.mpd')>-1)  return 'dash';
   if(/\.(mp4|webm|ogg|mov)$/.test(s)) return 'file';
   return 'frame';
 }
@@ -100,23 +100,23 @@ function play(url, keepProxy){
   url=(url||'').trim(); if(!url) return;
   if(!keepProxy) triedProxy=false;
   current=url;
-  const t=detect(url);
+  var t=detect(url);
   if(t==='frame'){ useFrame(); hide(); frm.src=url; return; }
   useVideo(); cleanup(); show('',true);
 
   if(t==='hls'){
-    if(vid.canPlayType('application/vnd.apple.mpegurl')){ // iOS / Safari — تشغيل أصلي
-      vid.src=url; vid.play().catch(()=>{});
+    if(vid.canPlayType('application/vnd.apple.mpegurl')){
+      vid.src=url; vid.play().catch(function(){});
     } else if(window.Hls && Hls.isSupported()){
       hls=new Hls({maxBufferLength:30});
       hls.loadSource(url); hls.attachMedia(vid);
-      hls.on(Hls.Events.MANIFEST_PARSED,()=>{hide();vid.play().catch(()=>{});});
-      hls.on(Hls.Events.ERROR,(e,d)=>{ if(d.fatal) onErr(); });
-    } else { loadLib('hls',()=>play(url,true)); return; }
+      hls.on(Hls.Events.MANIFEST_PARSED,function(){hide();vid.play().catch(function(){});});
+      hls.on(Hls.Events.ERROR,function(e,d){ if(d.fatal) onErr(); });
+    } else { loadLib('hls',function(){play(url,true);}); return; }
   } else if(t==='dash'){
-    if(window.dashjs){ const p=dashjs.MediaPlayer().create(); p.initialize(vid,url,true); hide(); }
-    else { loadLib('dash',()=>play(url,true)); return; }
-  } else { vid.src=url; vid.play().catch(()=>{}); }
+    if(window.dashjs){ var p=dashjs.MediaPlayer().create(); p.initialize(vid,url,true); hide(); }
+    else { loadLib('dash',function(){play(url,true);}); return; }
+  } else { vid.src=url; vid.play().catch(function(){}); }
 
   vid.onplaying=hide;
   vid.onerror=onErr;
@@ -129,66 +129,63 @@ function onErr(){
 
 function viaProxy(){
   if(!current) return;
-  triedProxy=true;
-  show('',true);
+  triedProxy=true; show('',true);
   play(PROXY+encodeURIComponent(current), true);
 }
 
-function retry(){ if(current) play(current.replace(PROXY+ '',''), triedProxy); }
+function retry(){ if(current) play(current, triedProxy); }
 
-/* استخراج الروابط والإطارات من صفحة عبر المستخرج */
-async function extract(pageUrl){
+function extract(pageUrl){
   pageUrl=(pageUrl||'').trim(); if(!pageUrl) return;
   useVideo(); show('🔎 جاري استخراج الروابط...',true);
-  try{
-    const r=await fetch(EXTRACT+encodeURIComponent(pageUrl));
-    const txt=await r.text();
-    const m3u8=[...new Set((txt.match(/https?:\\/\\/[^"'\\s,}\\\\]+\\.m3u8[^"'\\s,}\\\\]*/g)||[]))];
-    const frames=[...new Set((txt.match(/https?:\\/\\/[^"'\\s,}\\\\]+/g)||[]).filter(u=>/embed|player|iframe|stream|live/i.test(u)))];
-    const found=[...m3u8, ...frames];
+  fetch(EXTRACT+encodeURIComponent(pageUrl)).then(function(r){return r.text();}).then(function(txt){
+    var m3u8=(txt.match(/https?:\/\/[^"'\s,}\\]+\.m3u8[^"'\s,}\\]*/g)||[]);
+    var others=(txt.match(/https?:\/\/[^"'\s,}\\]+/g)||[]).filter(function(u){return /embed|player|iframe|stream|live/i.test(u);});
+    var found=[]; m3u8.concat(others).forEach(function(u){ if(found.indexOf(u)<0) found.push(u); });
     if(!found.length){ show('ما لقيت روابط في هالصفحة. جرّب رابط مباشر.',false); return; }
-    buildServers(found);
-    play(found[0]);
-  }catch(e){ show('فشل الاستخراج: '+e.message,false); }
+    buildServers(found); play(found[0]);
+  }).catch(function(e){ show('فشل الاستخراج: '+e.message,false); });
 }
 
 function buildServers(list){
-  servers=list;
-  const box=document.getElementById('servers');
-  box.innerHTML='';
-  list.forEach((u,i)=>{
-    const b=document.createElement('button');
+  var box=document.getElementById('servers'); box.innerHTML='';
+  list.forEach(function(u,i){
+    var b=document.createElement('button');
     b.textContent='سيرفر '+(i+1);
-    b.onclick=()=>{ [...box.children].forEach(c=>c.classList.remove('on')); b.classList.add('on'); play(u); };
+    b.onclick=function(){ var cs=box.children; for(var j=0;j<cs.length;j++) cs[j].classList.remove('on'); b.classList.add('on'); play(u); };
     if(i===0) b.classList.add('on');
     box.appendChild(b);
   });
 }
 
-function toggleFs(){ const el=(frm.style.display==='block')?frm:vid; if(el.requestFullscreen)el.requestFullscreen(); else if(el.webkitEnterFullscreen)el.webkitEnterFullscreen(); }
-function pip(){ if(vid.requestPictureInPicture && vid.style.display!=='none') vid.requestPictureInPicture().catch(()=>{}); }
+function toggleFs(){ var el=(frm.style.display==='block')?frm:vid; if(el.requestFullscreen)el.requestFullscreen(); else if(el.webkitEnterFullscreen)el.webkitEnterFullscreen(); }
+function pip(){ if(vid.requestPictureInPicture && vid.style.display!=='none') vid.requestPictureInPicture().catch(function(){}); }
 
 function loadLib(which,cb){
-  const s=document.createElement('script');
+  var s=document.createElement('script');
   s.src = which==='hls'
     ? "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"
     : "https://cdnjs.cloudflare.com/ajax/libs/dashjs/4.7.4/dash.all.min.js";
   s.onload=cb; document.head.appendChild(s);
 }
 
-/* قراءة الباراميترات من الرابط */
+document.getElementById('btnPlay').onclick=function(){ play(document.getElementById('inp').value); };
+document.getElementById('btnExtract').onclick=function(){ extract(document.getElementById('inp').value); };
+document.getElementById('btnFs').onclick=toggleFs;
+document.getElementById('btnPip').onclick=pip;
+document.getElementById('btnProxy').onclick=viaProxy;
+document.getElementById('btnRetry').onclick=retry;
+
 (function init(){
-  loadLib('hls',()=>{});
-  const q=new URLSearchParams(location.search);
-  const src=q.get('src'), page=q.get('page');
+  loadLib('hls',function(){});
+  var q=new URLSearchParams(location.search);
+  var src=q.get('src'), page=q.get('page');
   if(src){
-    const list=src.split(',').map(s=>s.trim()).filter(Boolean);
-    if(list.length>1){ buildServers(list); }
-    document.getElementById('inp').value=list[0];
-    play(list[0]);
+    var list=src.split(',').map(function(s){return s.trim();}).filter(Boolean);
+    if(list.length>1) buildServers(list);
+    document.getElementById('inp').value=list[0]; play(list[0]);
   } else if(page){
-    document.getElementById('inp').value=page;
-    extract(page);
+    document.getElementById('inp').value=page; extract(page);
   }
 })();
 </script>
