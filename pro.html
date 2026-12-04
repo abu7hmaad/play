@@ -1,4 +1,4 @@
-<!-- ===== بداية مشغل أبو أحمد الاحترافي v1 (pro.html) ===== -->
+<!-- ===== بداية مشغل أبو أحمد الاحترافي v2 (pro.html) ===== -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -67,16 +67,15 @@
 
   <div id="servers" class="servers"></div>
 
-  <div class="note">
-    مشغل أبو أحمد — يدعم m3u8 و DASH و mp4 والإطارات. الإعلانات المنبثقة محجوبة في وضع الإطار.
-  </div>
+  <div class="note">مشغل أبو أحمد — يستخرج m3u8 والفريمات من أي صفحة، ويشغّلها هنا. الإعلانات المنبثقة محجوبة في وضع الإطار.</div>
 </div>
 
 <script>
-/* ===== إعدادات — عدّلها إذا تغيّرت روابط وركراتك ===== */
-var PROXY   = "https://p1.abu7hmaad.workers.dev/?url=";
-var EXTRACT = "https://m3u8-hunter.abu7hmaad.workers.dev/?url=";
-/* ==================================================== */
+/* ===== إعدادات ===== */
+var EX      = "https://ex.abu7hmaad.workers.dev";
+var EXTRACT = EX + "/?extract=";
+var PROXY   = EX + "/?proxy=";
+/* ================= */
 
 var vid=document.getElementById('vid'), frm=document.getElementById('frm'), msgEl=document.getElementById('msg');
 var hls=null, current="", triedProxy=false;
@@ -87,10 +86,10 @@ function useVideo(){ vid.style.display='block'; frm.style.display='none'; frm.sr
 function useFrame(){ frm.style.display='block'; vid.style.display='none'; try{vid.pause()}catch(e){} if(hls){hls.destroy();hls=null;} }
 
 function detect(u){
-  var s=u.split('?')[0].toLowerCase();
+  var s=(u||'').toLowerCase();
   if(s.indexOf('.m3u8')>-1) return 'hls';
   if(s.indexOf('.mpd')>-1)  return 'dash';
-  if(/\.(mp4|webm|ogg|mov)$/.test(s)) return 'file';
+  if(/\.(mp4|webm|ogg|mov)(\?|$)/.test(s)) return 'file';
   return 'frame';
 }
 
@@ -103,7 +102,6 @@ function play(url, keepProxy){
   var t=detect(url);
   if(t==='frame'){ useFrame(); hide(); frm.src=url; return; }
   useVideo(); cleanup(); show('',true);
-
   if(t==='hls'){
     if(vid.canPlayType('application/vnd.apple.mpegurl')){
       vid.src=url; vid.play().catch(function(){});
@@ -117,32 +115,21 @@ function play(url, keepProxy){
     if(window.dashjs){ var p=dashjs.MediaPlayer().create(); p.initialize(vid,url,true); hide(); }
     else { loadLib('dash',function(){play(url,true);}); return; }
   } else { vid.src=url; vid.play().catch(function(){}); }
-
-  vid.onplaying=hide;
-  vid.onerror=onErr;
+  vid.onplaying=hide; vid.onerror=onErr;
 }
 
-function onErr(){
-  if(!triedProxy){ viaProxy(); return; }
-  show('تعذّر تشغيل هذا الرابط. جرّب سيرفر آخر.',false);
-}
-
-function viaProxy(){
-  if(!current) return;
-  triedProxy=true; show('',true);
-  play(PROXY+encodeURIComponent(current), true);
-}
-
+function onErr(){ if(!triedProxy){ viaProxy(); return; } show('تعذّر تشغيل هذا الرابط. جرّب سيرفر آخر.',false); }
+function viaProxy(){ if(!current) return; triedProxy=true; show('',true); play(PROXY+encodeURIComponent(current), true); }
 function retry(){ if(current) play(current, triedProxy); }
 
 function extract(pageUrl){
   pageUrl=(pageUrl||'').trim(); if(!pageUrl) return;
   useVideo(); show('🔎 جاري استخراج الروابط...',true);
-  fetch(EXTRACT+encodeURIComponent(pageUrl)).then(function(r){return r.text();}).then(function(txt){
-    var m3u8=(txt.match(/https?:\/\/[^"'\s,}\\]+\.m3u8[^"'\s,}\\]*/g)||[]);
-    var others=(txt.match(/https?:\/\/[^"'\s,}\\]+/g)||[]).filter(function(u){return /embed|player|iframe|stream|live/i.test(u);});
-    var found=[]; m3u8.concat(others).forEach(function(u){ if(found.indexOf(u)<0) found.push(u); });
-    if(!found.length){ show('ما لقيت روابط في هالصفحة. جرّب رابط مباشر.',false); return; }
+  fetch(EXTRACT+encodeURIComponent(pageUrl)).then(function(r){return r.json();}).then(function(d){
+    var found=[];
+    (d.m3u8||[]).forEach(function(u){ if(found.indexOf(u)<0) found.push(u); });
+    (d.frames||[]).forEach(function(u){ if(found.indexOf(u)<0) found.push(u); });
+    if(!found.length){ show('ما لقيت روابط بث في هالصفحة.',false); return; }
     buildServers(found); play(found[0]);
   }).catch(function(e){ show('فشل الاستخراج: '+e.message,false); });
 }
@@ -160,14 +147,7 @@ function buildServers(list){
 
 function toggleFs(){ var el=(frm.style.display==='block')?frm:vid; if(el.requestFullscreen)el.requestFullscreen(); else if(el.webkitEnterFullscreen)el.webkitEnterFullscreen(); }
 function pip(){ if(vid.requestPictureInPicture && vid.style.display!=='none') vid.requestPictureInPicture().catch(function(){}); }
-
-function loadLib(which,cb){
-  var s=document.createElement('script');
-  s.src = which==='hls'
-    ? "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"
-    : "https://cdnjs.cloudflare.com/ajax/libs/dashjs/4.7.4/dash.all.min.js";
-  s.onload=cb; document.head.appendChild(s);
-}
+function loadLib(which,cb){ var s=document.createElement('script'); s.src = which==='hls' ? "https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/dashjs/4.7.4/dash.all.min.js"; s.onload=cb; document.head.appendChild(s); }
 
 document.getElementById('btnPlay').onclick=function(){ play(document.getElementById('inp').value); };
 document.getElementById('btnExtract').onclick=function(){ extract(document.getElementById('inp').value); };
@@ -180,15 +160,10 @@ document.getElementById('btnRetry').onclick=retry;
   loadLib('hls',function(){});
   var q=new URLSearchParams(location.search);
   var src=q.get('src'), page=q.get('page');
-  if(src){
-    var list=src.split(',').map(function(s){return s.trim();}).filter(Boolean);
-    if(list.length>1) buildServers(list);
-    document.getElementById('inp').value=list[0]; play(list[0]);
-  } else if(page){
-    document.getElementById('inp').value=page; extract(page);
-  }
+  if(src){ var list=src.split(',').map(function(s){return s.trim();}).filter(Boolean); if(list.length>1) buildServers(list); document.getElementById('inp').value=list[0]; play(list[0]); }
+  else if(page){ document.getElementById('inp').value=page; extract(page); }
 })();
 </script>
 </body>
 </html>
-<!-- ===== نهاية مشغل أبو أحمد الاحترافي v1 ===== -->
+<!-- ===== نهاية مشغل أبو أحمد الاحترافي v2 ===== -->
