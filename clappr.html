@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ===== بداية: مشغل Clappr أبو أحمد v5 ===== -->
+<!-- ===== بداية: مشغل Clappr أبو أحمد v6 ===== -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -22,6 +22,15 @@ header{background:#111;border-bottom:3px solid #f5b400;padding:10px;text-align:c
 #admin button{margin:4px;padding:12px 20px;border:0;border-radius:8px;background:#f5b400;font-weight:bold;font-size:15px}
 #admin .alt{background:#2563eb;color:#fff}
 #out{word-break:break-all;color:#19c37d;font-size:13px;margin-top:8px;direction:ltr}
+/* لوحة الروابط المستخرجة (للأدمن بس) */
+#info{margin-top:14px;text-align:right}
+#info h4{margin:0 0 8px;color:#f5b400;font-size:15px}
+.item{background:#111;border:1px solid #333;border-radius:10px;padding:10px;margin-bottom:8px}
+.item .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.item b{color:#fff;font-size:14px}
+.item .st{font-size:13px}
+.item .u{direction:ltr;text-align:left;word-break:break-all;color:#8fb8ff;font-size:12px;margin:6px 0}
+.item button.cp{margin:0;padding:7px 14px;font-size:13px;border-radius:7px;background:#2a2a2a;color:#fff;border:1px solid #444}
 </style>
 </head>
 <body>
@@ -38,6 +47,7 @@ header{background:#111;border-bottom:3px solid #f5b400;padding:10px;text-align:c
   <button onclick="start(document.getElementById('link').value)">▶ تشغيل</button>
   <button class="alt" onclick="makeLink()">📋 نسخ رابط المشاهدة</button>
   <div id="out"></div>
+  <div id="info"></div>
 </div>
 <script>
 /* ===== إعدادات ===== */
@@ -45,36 +55,65 @@ var P1="https://p1.abu7hmaad.workers.dev/?url=";
 var EX="https://ex.abu7hmaad.workers.dev";
 var WAIT=8000; /* مهلة كل محاولة: 8 ثواني */
 /* ================== */
-var player=null,list=[],idx=0,step=0,timer=null;
+var player=null,list=[],idx=0,step=0,timer=null,isAdmin=false;
 var msg=document.getElementById("msg"),frm=document.getElementById("frm");
+var STATES=["🟢 مباشر — بدون وركر (مجاني)","🟡 عبر p1 — يُحسب على وركرك","🟠 عبر ex — يُحسب على وركرك"];
 
 function show(t){msg.innerHTML=t;msg.style.display="flex";}
 function hide(){msg.style.display="none";}
 function enc(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
 function dec(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return decodeURIComponent(escape(atob(s)));}
 function isM3u8(u){return /\.m3u8/i.test(u);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+function copyText(t,btn){
+  function ok(){ if(btn){ var o=btn.textContent; btn.textContent="✅ تم"; setTimeout(function(){btn.textContent=o;},1500);} }
+  if(navigator.clipboard){ navigator.clipboard.writeText(t).then(ok,function(){fallback();}); } else fallback();
+  function fallback(){ var a=document.createElement("textarea"); a.value=t; document.body.appendChild(a); a.select(); try{document.execCommand("copy");ok();}catch(e){} a.remove(); }
+}
 
 function start(src){
   src=(src||"").trim(); if(!src)return;
-  if(isM3u8(src)){ list=[{t:"hls",u:src}]; build(); playAt(0); return; }
+  if(isM3u8(src)){ list=[{t:"hls",u:src,st:""}]; build(); playAt(0); return; }
   show("🔎 جاري سحب البث من الصفحة...");
   fetch(EX+"/?extract="+encodeURIComponent(src)).then(function(r){return r.json();}).then(function(d){
     list=[];
-    (d.m3u8||[]).forEach(function(u){ if(!list.some(function(x){return x.u===u;})) list.push({t:"hls",u:u}); });
-    (d.frames||[]).forEach(function(u){ if(!list.some(function(x){return x.u===u;})) list.push({t:"frame",u:u}); });
-    if(!list.length){ show("ما لقيت بث في هالصفحة."); return; }
+    (d.m3u8||[]).forEach(function(u){ if(!list.some(function(x){return x.u===u;})) list.push({t:"hls",u:u,st:""}); });
+    (d.frames||[]).forEach(function(u){ if(!list.some(function(x){return x.u===u;})) list.push({t:"frame",u:u,st:"🖼️ إطار (صفحة مشغل)"}); });
+    if(!list.length){ show("ما لقيت بث في هالصفحة."); renderInfo(); return; }
     build(); playAt(0);
   }).catch(function(){ show("تعذّر سحب البث، جرّب بعد شوي."); });
 }
 
 function build(){
   var box=document.getElementById("servers"); box.innerHTML="";
-  if(list.length<2) return;
-  list.forEach(function(x,i){
-    var b=document.createElement("button"); b.textContent="بث "+(i+1);
-    b.onclick=function(){playAt(i);}; box.appendChild(b);
-  });
+  if(list.length>=2){
+    list.forEach(function(x,i){
+      var b=document.createElement("button"); b.textContent="بث "+(i+1);
+      b.onclick=function(){playAt(i);}; box.appendChild(b);
+    });
+  }
+  renderInfo();
 }
+
+/* لوحة الروابط المستخرجة — تظهر للأدمن بس */
+function renderInfo(){
+  if(!isAdmin) return;
+  var box=document.getElementById("info");
+  if(!list.length){ box.innerHTML=""; return; }
+  var h="<h4>🔗 الروابط المستخرجة:</h4>";
+  list.forEach(function(x,i){
+    h+='<div class="item"><div class="top"><b>بث '+(i+1)+(x.t==="frame"?" (إطار)":" (m3u8)")+'</b>'+
+       '<button class="cp" data-i="'+i+'">📋 نسخ</button></div>'+
+       '<div class="u">'+esc(x.u)+'</div>'+
+       '<div class="st">'+(x.st||"⚪ لم يُجرَّب بعد")+'</div></div>';
+  });
+  box.innerHTML=h;
+  var bs=box.querySelectorAll("button.cp");
+  for(var k=0;k<bs.length;k++){ bs[k].onclick=function(){ copyText(list[this.getAttribute("data-i")].u,this); }; }
+}
+
+function setState(i,t){ if(list[i]){ list[i].st=t; renderInfo(); } }
 
 function mark(){
   var bs=document.getElementById("servers").children;
@@ -86,20 +125,23 @@ function playAt(i){
   var x=list[i];
   if(x.t==="frame"){ stopPlayer(); frm.style.display="block"; frm.src=x.u; hide(); return; }
   frm.style.display="none"; frm.src="about:blank";
+  setState(i,"⏳ جاري الفحص...");
   playHls(x.u);
 }
 
 function playHls(u){
   /* الترتيب: 1) مباشر بدون وركر (مجاني)   2) عبر p1   3) عبر ex */
   var tries=[u, P1+encodeURIComponent(u), EX+"/?proxy="+encodeURIComponent(u)];
+  var me=idx;
   stopPlayer(); show("⏳ جاري التشغيل...");
   var done=false;
   function next(){
     if(done)return; done=true; clearTimeout(timer);
     step++;
     if(step<tries.length){ playHls(u); }
-    else if(idx+1<list.length){ playAt(idx+1); }
-    else { stopPlayer(); show("البث غير متاح حالياً ⏳ جرّب بعد قليل."); }
+    else { setState(me,"🔴 ما اشتغل بأي طريقة");
+      if(idx+1<list.length){ playAt(idx+1); }
+      else { stopPlayer(); show("البث غير متاح حالياً ⏳ جرّب بعد قليل."); } }
   }
   player=new Clappr.Player({
     source:tries[step], mimeType:"application/x-mpegURL",
@@ -108,7 +150,10 @@ function playHls(u){
     plugins:{core:[LevelSelector]},
     mediacontrol:{seekbar:"#f5b400",buttons:"#fff"}
   });
-  player.on(Clappr.Events.PLAYER_PLAY,function(){ done=true; clearTimeout(timer); hide(); });
+  player.on(Clappr.Events.PLAYER_PLAY,function(){
+    if(done)return; done=true; clearTimeout(timer); hide();
+    setState(me,STATES[step]);
+  });
   player.on(Clappr.Events.PLAYER_ERROR,next);
   clearTimeout(timer); timer=setTimeout(next,WAIT);
 }
@@ -119,12 +164,13 @@ function makeLink(){
   var s=document.getElementById("link").value.trim(); if(!s)return;
   var url=location.origin+location.pathname+"?s="+enc(s);
   document.getElementById("out").textContent=url;
-  if(navigator.clipboard){ navigator.clipboard.writeText(url).then(function(){ document.getElementById("out").textContent="✅ تم النسخ: "+url; }); }
+  copyText(url,null);
+  document.getElementById("out").textContent="✅ تم النسخ: "+url;
 }
 
 (function init(){
   var q=new URLSearchParams(location.search);
-  if(q.get("admin")==="1") document.getElementById("admin").style.display="block";
+  if(q.get("admin")==="1"){ isAdmin=true; document.getElementById("admin").style.display="block"; }
   var src="";
   try{ if(q.get("s")) src=dec(q.get("s")); }catch(e){}
   if(!src && q.get("src")) src=q.get("src");
@@ -132,5 +178,5 @@ function makeLink(){
 })();
 </script>
 </body>
-<!-- ===== نهاية: مشغل Clappr أبو أحمد v5 ===== -->
+<!-- ===== نهاية: مشغل Clappr أبو أحمد v6 ===== -->
 </html>
