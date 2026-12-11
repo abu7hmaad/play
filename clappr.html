@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ===== بداية: مشغل Clappr أبو أحمد ===== -->
+<!-- ===== بداية: مشغل Clappr أبو أحمد v2 ===== -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -28,7 +28,8 @@ var p=null;
 function play(src){
   if(p){p.destroy();}
   p=new Clappr.Player({
-    source:src, parentId:"#player", autoPlay:true, mute:true,
+    source:src, mimeType:"application/x-mpegURL",
+    parentId:"#player", autoPlay:true, mute:true,
     plugins:{core:[LevelSelector]},
     mediacontrol:{seekbar:"#f5b400",buttons:"#fff"}
   });
@@ -50,5 +51,5 @@ var q=new URLSearchParams(location.search).get("src");
 if(q){document.getElementById("link").value=q;play(q);}
 </script>
 </body>
-<!-- ===== نهاية: مشغل Clappr أبو أحمد ===== -->
+<!-- ===== نهاية: مشغل Clappr أبو أحمد v2 ===== -->
 </html>
