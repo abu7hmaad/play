@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ===== بداية: مشغل Clappr أبو أحمد v3 ===== -->
+<!-- ===== بداية: مشغل Clappr أبو أحمد v4 ===== -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -89,8 +89,8 @@ function playAt(i){
 }
 
 function playHls(u){
-  /* المحاولة: 1) عبر p1   2) عبر ex   3) مباشر */
-  var tries=[P1+encodeURIComponent(u), EX+"/?proxy="+encodeURIComponent(u), u];
+  /* الترتيب: 1) مباشر بدون وركر (مجاني)   2) عبر p1   3) عبر ex */
+  var tries=[u, P1+encodeURIComponent(u), EX+"/?proxy="+encodeURIComponent(u)];
   stopPlayer(); show("⏳ جاري التشغيل...");
   player=new Clappr.Player({
     source:tries[step], mimeType:"application/x-mpegURL",
@@ -127,5 +127,5 @@ function makeLink(){
 })();
 </script>
 </body>
-<!-- ===== نهاية: مشغل Clappr أبو أحمد v3 ===== -->
+<!-- ===== نهاية: مشغل Clappr أبو أحمد v4 ===== -->
 </html>
